@@ -340,8 +340,7 @@ export function Lightbox({ l, index, onClose }) {
   );
 }
 
-// Картка учасника пари. Замінити можна кнопкою ↻ або змахнувши картку вгору.
-// Напрям визначаємо з перших 3 px руху: вгору = змах (сторінка не прокручується), вбік = гортання фото, вниз = звичайна прокрутка.
+// Картка учасника пари. Замінити можна кнопкою під карткою або змахнувши картку вгору.
 export function DuelCard({ l, chosen, onReplace, onOpenPhoto, nextLetter }) {
   const ref = useRef(null);
   const cb = useRef({}); cb.current = { onReplace };
