@@ -109,7 +109,7 @@ button.badge:hover { box-shadow: 0 0 0 1px currentColor; }
 /* Toggle */
 .toggle { display: flex; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; position: relative; }
 .toggle input { position: absolute; opacity: 0; inset: 0; cursor: pointer; margin: 0; }
-.track { width: 44px; height: 24px; border-radius: 12px; background: var(--border-strong); padding: 4px; transition: background .2s var(--ease); flex: none; }
+.track { width: 44px; height: 24px; border-radius: 12px; background: var(--border-strong); padding: 2px; transition: background .2s var(--ease); flex: none; }
 .knob { display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--bg-surface); transition: transform .2s var(--ease); }
 .toggle input:checked + .track { background: var(--action-primary); }
 .toggle input:checked + .track .knob { transform: translateX(20px); }
@@ -480,3 +480,15 @@ button.vbox:focus-visible { outline: 2px solid var(--focus-ring); outline-offset
 .gal-pill .gal-arrow { height: 24px; }
 
 .gal-pill.is-seen .gal-pill-text { }
+
+/* v2.0 UX-удосконалення за результатами юзабіліті-тестування */
+.duel-replace-btn { margin-top: auto; width: 100%; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 8px; border-radius: var(--radius-m); border: 1px solid var(--border-default); background: var(--bg-subtle); color: var(--text-link); font-weight: 600; cursor: pointer; transition: background .15s var(--ease), border-color .15s var(--ease); }
+.duel-replace-btn:hover { background: var(--action-secondary-bg); border-color: var(--action-primary); }
+.duel-replace-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.table-tap-hint { margin-bottom: var(--space-2); }
+.vbox-chev { margin-left: auto; opacity: .75; flex: none; }
+.q-head-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-top: var(--space-2); }
+.q-head-row .q-head { padding-top: 0; min-width: 0; }
+.q-copy-one { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 4px 8px; border-radius: var(--radius-m); border: 1px solid var(--border-default); background: var(--bg-surface); color: var(--text-link); font-weight: 600; cursor: pointer; transition: background .15s var(--ease), border-color .15s var(--ease); }
+.q-copy-one:hover:not(:disabled) { background: var(--action-secondary-bg); border-color: var(--action-primary); }
+.q-copy-one:disabled { opacity: .45; cursor: not-allowed; }

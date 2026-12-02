@@ -33,6 +33,8 @@ export default function App({ mode, setMode, resetKey, onReset }) {
   const [photo, setPhoto] = useState(null); // {key, index}: фото на весь екран
   const appRef = useRef(null);
   const [excluded, setExcluded] = useState(new Set());
+  const [qScope, setQScope] = useState('pair'); // 'pair' | 'all' | 'candidate'
+  const [qBack, setQBack] = useState('compare');
   const [sheet, setSheet] = useState(null); // {kind:'issue', ...} | {kind:'choose'} | {kind:'settings'}
   const [chooseIdx, setChooseIdx] = useState(null);
   const [candidate, setCandidate] = useState(null);
@@ -49,7 +51,7 @@ export default function App({ mode, setMode, resetKey, onReset }) {
     if (!resetKey) return;
     clearTimeout(timer.current);
     setScreen('home'); setListings([]); setInCmp(new Set()); setUrl(''); setError(null); setLoadError(null); setLoading(false);
-    setOnlyDiff(false); setOpenGroups({ main: true }); setDiscarded([]); setSlots([null, null]); setWaiting(null); setExcluded(new Set()); setSheet(null); setCandidate(null); setCopyFallback(null);
+    setOnlyDiff(false); setOpenGroups({ main: true }); setDiscarded([]); setSlots([null, null]); setWaiting(null); setExcluded(new Set()); setQScope('pair'); setQBack('compare'); setSheet(null); setCandidate(null); setCopyFallback(null);
     showToast(null);
   }, [resetKey]);
 
@@ -59,7 +61,7 @@ export default function App({ mode, setMode, resetKey, onReset }) {
   backRef.current = () => {
     if (photo) { setPhoto(null); return true; }
     if (sheet) { setSheet(null); return true; }
-    const parent = { add: 'home', compare: 'home', questions: 'compare', done: 'compare' }[screen];
+    const parent = { add: 'home', compare: 'home', questions: qBack, done: 'compare' }[screen];
     if (parent) { go(parent); return true; }
     return false;
   };
@@ -207,9 +209,15 @@ export default function App({ mode, setMode, resetKey, onReset }) {
     showToast({ type: 'success', text: `${l.letter} повернуто в чергу`, ms: 2500 });
   }
 
-  const issues = useMemo(() => active.flatMap((l) =>
-    ROWS.filter((r) => l.fields[r.key]?.status).map((r) => ({ id: l.key + ':' + r.key, letter: l.letter, row: r.label, ...l.fields[r.key] }))
+  const allIssues = useMemo(() => active.flatMap((l) =>
+    ROWS.filter((r) => l.fields[r.key]?.status).map((r) => ({ id: l.key + ':' + r.key, key: l.key, letter: l.letter, row: r.label, ...l.fields[r.key] }))
   ), [listings, inCmp, discarded]);
+  const pairKeys = useMemo(() => new Set(visible.map((l) => l.key)), [visible]);
+  const pairIssues = useMemo(() => allIssues.filter((q) => pairKeys.has(q.key)), [allIssues, pairKeys]);
+  const pairChosenQs = pairIssues.filter((q) => !excluded.has(q.id));
+  const issues = qScope === 'candidate' && candidate
+    ? allIssues.filter((q) => q.key === candidate)
+    : qScope === 'pair' ? pairIssues : allIssues;
   const chosenQs = issues.filter((q) => !excluded.has(q.id));
 
   function toggleQuestion(id) {
@@ -222,19 +230,24 @@ export default function App({ mode, setMode, resetKey, onReset }) {
   const score = { a: Object.values(verdicts).filter((v) => v.winner === 0 && !v.unclear).length, b: Object.values(verdicts).filter((v) => v.winner === 1 && !v.unclear).length, q: Object.values(verdicts).filter((v) => v.unclear).length };
 
   // ---------- Питання ----------
-  const questionText = () => active.map((l) => {
-    const qs = chosenQs.filter((q) => q.letter === l.letter);
+  const formatListingQs = (l, list) => {
+    const qs = list.filter((q) => q.letter === l.letter);
     if (!qs.length) return null;
     return `${l.title} (${l.host}):\n` + qs.map((q, i) => `${i + 1}. ${q.question}`).join('\n');
-  }).filter(Boolean).join('\n\n');
+  };
+  const questionText = (onlyListing = null) => {
+    const src = onlyListing ? [onlyListing] : active;
+    return src.map((l) => formatListingQs(l, chosenQs)).filter(Boolean).join('\n\n');
+  };
 
-  async function copyQuestions() {
-    const text = questionText();
+  async function copyQuestions(onlyListing = null) {
+    const text = questionText(onlyListing);
+    const count = onlyListing ? chosenQs.filter((q) => q.letter === onlyListing.letter).length : chosenQs.length;
     try {
       if (!navigator.clipboard) throw new Error('no clipboard');
       await navigator.clipboard.writeText(text);
       setCopyFallback(null);
-      showToast({ type: 'success', text: `Скопійовано питань: ${chosenQs.length}` });
+      showToast({ type: 'success', text: onlyListing ? `Скопійовано для ${onlyListing.letter} (${count})` : `Скопійовано питань: ${count}` });
     } catch {
       setCopyFallback(text);
       showToast({ type: 'error', text: 'Не вдалося скопіювати', action: 'Повторити', retry: true, ms: 6000 });
@@ -398,8 +411,8 @@ export default function App({ mode, setMode, resetKey, onReset }) {
           </div>
           <p className="t-caption muted queue-line" aria-live="polite">
             {queue.length
-              ? <><Icon name="refresh" size={12} /> або змахніть картку вгору, щоб замінити. Далі в черзі: <b>{queue.map((l) => l.letter).join(', ')}</b>.</>
-              : <><Icon name="refresh" size={12} /> замінить картку, коли в черзі хтось буде. Черга порожня.</>}
+              ? <>Далі в черзі: <b>{queue.map((l) => l.letter).join(', ')}</b> (кнопка на картці або змах угору).</>
+              : <>Черга порожня.</>}
             {' '}<button className="link-btn" onClick={() => go('add')}>+ Додати в чергу</button>
           </p>
           {hint && <Hint>{hint.text}</Hint>}
@@ -413,6 +426,7 @@ export default function App({ mode, setMode, resetKey, onReset }) {
             <div className={`score-tile ${score.q ? 'is-warn' : ''}`}><b className="t-h2">{score.q}</b><span className="t-caption">уточнити</span></div>
             <div className="score-tile"><b className="t-h2">{score.b}</b><span className="t-caption">краще в {visible[1].letter}</span></div>
           </div>
+          {pairIssues.length > 0 && <p className="t-caption muted table-tap-hint">Натисніть на позначку з прогалиною, щоб прочитати пояснення</p>}
           <div className="vrows" role="table" aria-label="Порівняння оголошень">
             {rows.map((r) => {
               const v = verdicts[r.key];
@@ -426,7 +440,7 @@ export default function App({ mode, setMode, resetKey, onReset }) {
                     {visible.map((l, i) => {
                       const f = l.fields[r.key];
                       const qid = l.key + ':' + r.key;
-                      const kind = f.status === 'mismatch' ? 'mismatch' : f.status === 'missing' ? 'missing' : f.status === 'risk' ? 'risk' : v.winner === i ? 'better' : 'neutral';
+                      const kind = f.status === 'mismatch' ? 'mismatch' : f.status === 'missing' ? 'missing' : f.status === 'risk' ? 'risk' : (v.winner === i && !v.unclear) ? 'better' : 'neutral';
                       const open = () => setSheet({ kind: 'issue', qid, letter: l.letter, row: r.label, ...f });
                       const Tag = f.status ? 'button' : 'span';
                       return (
@@ -435,6 +449,7 @@ export default function App({ mode, setMode, resetKey, onReset }) {
                           {kind === 'missing' && <Icon name="missing" size={14} />}
                           {kind === 'risk' && <Icon name="risk" size={14} />}
                           <span>{kind === 'mismatch' ? shortMismatch(f.value) : kind === 'missing' ? 'не вказано' : f.value}</span>
+                          {f.status && <Icon name="chevronRight" size={14} className="vbox-chev" />}
                         </Tag>
                       );
                     })}
@@ -488,7 +503,7 @@ export default function App({ mode, setMode, resetKey, onReset }) {
       footer = (
         <>
           <div className="action-bar">
-            <Button type="secondary" onClick={() => go('questions')}>Що уточнити <span key={bump} className="count">{chosenQs.length}</span></Button>
+            <Button type="secondary" onClick={() => { setQScope('pair'); setQBack('compare'); go('questions'); }}>Що уточнити <span key={bump} className="count">{pairChosenQs.length}</span></Button>
             <Button onClick={() => { const ci = active.findIndex((l) => l.key === candidate); setChooseIdx(ci >= 0 ? ci : null); setSheet({ kind: 'choose' }); }}>Обрати кандидата</Button>
           </div>
         </>
@@ -497,35 +512,50 @@ export default function App({ mode, setMode, resetKey, onReset }) {
   }
 
   if (screen === 'questions') {
-    bar = <AppBar title="Що уточнити" onBack={() => go('compare')} right={settingsBtn} />;
+    bar = <AppBar title="Що уточнити" onBack={() => go(qBack)} right={settingsBtn} />;
+    const hasQueueExtras = qScope !== 'candidate' && allIssues.length > pairIssues.length;
     if (!issues.length) {
       body = (
         <div className="empty">
           <div className="empty-ic ok"><Icon name="success" size={28} stroke={1.75} /></div>
           <h2 className="t-h2">Зауважень не знайдено</h2>
           <p className="t-body muted">Це не гарантія чесності продавця. Перед оплатою перевірте телефон наживо.</p>
-          <Button type="secondary" onClick={() => go('compare')}>Повернутися до порівняння</Button>
+          {hasQueueExtras && <Button onClick={() => setQScope('all')}>Показати питання з черги ({allIssues.length})</Button>}
+          <Button type="secondary" onClick={() => go(qBack)}>Повернутися</Button>
         </div>
       );
     } else {
+      const groupedListings = listings.filter((l) => issues.some((q) => q.letter === l.letter));
       body = (
         <div className="stack">
+          {hasQueueExtras && (
+            <Segmented value={qScope === 'all' ? 'all' : 'pair'} onChange={(v) => setQScope(v)} label="Чиї питання показати"
+              options={[['pair', `Поточна пара (${pairIssues.length})`], ['all', `Усі в черзі (${allIssues.length})`]]} />
+          )}
           <p className="t-body-s muted">Питання складено з прогалин в оголошеннях. Зніміть позначку з тих, що не потрібні.</p>
-          {listings.filter((l) => issues.some((q) => q.letter === l.letter)).map((l) => (
-            <section key={l.key} className="q-group">
-              <h3 className="t-caption muted q-head">Оголошення {l.letter} · {l.title}</h3>
-              {issues.filter((q) => q.letter === l.letter).map((q) => (
-                <label key={q.id} className={`q ${excluded.has(q.id) ? 'is-off' : ''}`}>
-                  <input type="checkbox" checked={!excluded.has(q.id)} onChange={() => toggleQuestion(q.id)} />
-                  <span className="q-box" aria-hidden="true"><Icon name="check" size={14} /></span>
-                  <span className="q-text">
-                    <Badge type={q.status}>{statusLabel[q.status]} · {q.row}</Badge>
-                    <span className="t-body-s">{q.question}</span>
-                  </span>
-                </label>
-              ))}
-            </section>
-          ))}
+          {groupedListings.map((l) => {
+            const lChosen = chosenQs.filter((q) => q.letter === l.letter).length;
+            return (
+              <section key={l.key} className="q-group">
+                <div className="q-head-row">
+                  <h3 className="t-caption muted q-head">Оголошення {l.letter} · {l.title}</h3>
+                  <button type="button" className="q-copy-one t-caption" disabled={!lChosen} onClick={() => copyQuestions(l)}>
+                    <Icon name="copy" size={12} /> Скопіювати ({lChosen})
+                  </button>
+                </div>
+                {issues.filter((q) => q.letter === l.letter).map((q) => (
+                  <label key={q.id} className={`q ${excluded.has(q.id) ? 'is-off' : ''}`}>
+                    <input type="checkbox" checked={!excluded.has(q.id)} onChange={() => toggleQuestion(q.id)} />
+                    <span className="q-box" aria-hidden="true"><Icon name="check" size={14} /></span>
+                    <span className="q-text">
+                      <Badge type={q.status}>{statusLabel[q.status]} · {q.row}</Badge>
+                      <span className="t-body-s">{q.question}</span>
+                    </span>
+                  </label>
+                ))}
+              </section>
+            );
+          })}
           {copyFallback && (
             <div className="fallback">
               <p className="t-caption muted">Браузер не дав доступ до буфера. Виділіть текст і скопіюйте вручну:</p>
@@ -536,7 +566,7 @@ export default function App({ mode, setMode, resetKey, onReset }) {
       );
       footer = (
         <>
-          <Button disabled={!chosenQs.length} onClick={copyQuestions}><Icon name="copy" size={18} /> Скопіювати питання ({chosenQs.length})</Button>
+          <Button disabled={!chosenQs.length} onClick={() => copyQuestions()}><Icon name="copy" size={18} /> Скопіювати всі ({chosenQs.length})</Button>
           {!chosenQs.length && <p className="t-caption muted center">Позначте хоча б одне питання</p>}
         </>
       );
@@ -569,7 +599,7 @@ export default function App({ mode, setMode, resetKey, onReset }) {
     );
     footer = (
       <>
-        {c && Object.values(c.fields).some((f) => f.status) && <Button type="secondary" onClick={() => go('questions')}>Що уточнити</Button>}
+        {c && Object.values(c.fields).some((f) => f.status) && <Button type="secondary" onClick={() => { setQScope('candidate'); setQBack('done'); go('questions'); }}>Що уточнити у {c.letter}</Button>}
         <Button type="secondary" onClick={() => go('compare')}>Повернутися до порівняння</Button>
       </>
     );

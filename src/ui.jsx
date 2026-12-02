@@ -197,7 +197,7 @@ export function Segmented({ value, onChange, options, label }) {
 }
 
 export function Stepper({ current, onStep, enabled }) {
-  const steps = ['Ваші дані', 'Список', 'Порівняння', 'Рішення'];
+  const steps = ['Посилання', 'Список', 'Порівняння', 'Рішення'];
   return (
     <ol className="stepper" aria-label="Кроки">
       {steps.map((s, i) => {
@@ -326,7 +326,7 @@ export function Lightbox({ l, index, onClose }) {
         <span className="t-body-s">{l.letter} · {l.title} · {i + 1} / {photos.length}</span>
         <button className="icon-btn lb-close" onClick={onClose} aria-label="Закрити фото"><Icon name="x" size={22} /></button>
       </div>
-      <div className="lb-track" ref={ref} onScroll={(e) => { const n = Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)); setI(n); if (n > 0) setSeen(true); }}>
+      <div className="lb-track" ref={ref} onScroll={(e) => { const n = Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)); setI(n); }}>
         {photos.map((p, k) => <div key={k} className="lb-slide"><Photo p={p} size={300} alt={`Фото ${k + 1} з ${photos.length}`} /></div>)}
       </div>
       {photos.length > 1 && (
@@ -350,7 +350,7 @@ export function DuelCard({ l, chosen, onReplace, onOpenPhoto, nextLetter }) {
   const badge = other ? ['mismatch', 'Інша модель'] : issues ? ['mismatch', `${issues} питання`] : ['success', 'Без питань'];
   useEffect(() => {
     const el = ref.current; if (!el) return;
-    const TH = 70; // скільки пікселів треба змахнути
+    const TH = 85; // скільки пікселів треба змахнути
     let x0 = 0, y0 = 0, t0 = 0, mode = null, dy = 0, active = false;
     const set = (y, anim) => {
       el.style.transition = anim ? 'transform .2s ease, opacity .2s ease' : 'none';
@@ -360,13 +360,13 @@ export function DuelCard({ l, chosen, onReplace, onOpenPhoto, nextLetter }) {
       el.classList.toggle('is-armed', y <= -TH);
     };
     const start = (x, y, target) => {
-      if (target.closest('.gal-arrow, .gal-pill, .duel-replace')) return;
+      if (target.closest('.gal-arrow, .gal-pill, .duel-replace, .duel-replace-btn')) return;
       x0 = x; y0 = y; t0 = performance.now(); mode = null; dy = 0; active = true;
     };
     const move = (x, y, e) => {
       if (!active) return;
       const mx = x - x0, my = y - y0;
-      if (!mode && Math.hypot(mx, my) > 3) mode = my < 0 && Math.abs(my) > Math.abs(mx) ? 'swipe' : 'other';
+      if (!mode && Math.hypot(mx, my) > 18) mode = my < 0 && Math.abs(my) > Math.abs(mx) * 1.4 ? 'swipe' : 'other';
       if (mode !== 'swipe') return;
       if (e.cancelable) e.preventDefault();
       dy = Math.min(0, my);
@@ -375,7 +375,7 @@ export function DuelCard({ l, chosen, onReplace, onOpenPhoto, nextLetter }) {
     const end = () => {
       if (!active) return; active = false;
       if (mode !== 'swipe') return;
-      const fast = dy < -30 && dy / (performance.now() - t0) < -0.5;
+      const fast = dy < -45 && dy / (performance.now() - t0) < -0.65;
       el.dataset.justSwiped = '1'; setTimeout(() => { delete el.dataset.justSwiped; }, 60);
       if (dy <= -TH || fast) {
         navigator.vibrate?.(15);
@@ -402,7 +402,10 @@ export function DuelCard({ l, chosen, onReplace, onOpenPhoto, nextLetter }) {
   return (
     <article ref={ref} className={`duel ${chosen ? 'is-chosen' : ''}`} aria-label={`Оголошення ${l.letter}, ${l.title}, ${l.city}, ${l.fields.price.value}`}>
       <DuelBody l={l} badge={badge} onOpenPhoto={onOpenPhoto} />
-      <button type="button" className="duel-replace" onClick={onReplace} aria-label={`Замінити оголошення ${l.letter} наступним із черги`}><Icon name="refresh" size={16} /></button>
+      <button type="button" className="duel-replace-btn t-caption" onClick={onReplace} aria-label={nextLetter ? `Замінити оголошення ${l.letter} на ${nextLetter}` : `Прибрати оголошення ${l.letter}`}>
+        <Icon name={nextLetter ? 'refresh' : 'x'} size={14} />
+        <span>{nextLetter ? `Замінити на ${nextLetter}` : 'Прибрати'}</span>
+      </button>
       <span className="swipe-label" aria-hidden="true"><Icon name="refresh" size={16} /> {nextLetter ? `Замінити на ${nextLetter}` : 'Прибрати'}</span>
     </article>
   );
